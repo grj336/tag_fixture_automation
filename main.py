@@ -42,6 +42,39 @@ class GmailConnection:
         self.service = build("gmail", "v1", credentials=self.creds)
         return True
 
+    def get_tag_email(self, label_name=None, sender_email=None):
+        try:
+            query_parts = []
+            if label_name:
+                query_parts.append(f"label:{label_name}")
+            if sender_email:
+                query_parts.append(f"from:{sender_email}")
+            query = " ".join(query_parts)
+            
+            results = self.service.users().messages().list(userId="me", q=query, maxResults=1).execute()
+            messages = results.get("messages", [])
+            
+            if not messages:
+                print("No messages found.")
+                return None
+            
+            message = self.service.users().messages().get(userId="me", id=messages[0]["id"], format="full").execute()
+            
+            return message
+
+        except Exception as e:
+            print(f"Error getting tag email: {e}")
+            return None 
+        
+    def extract_subject(self, message):
+        """Extract the subject line from Gmail API message"""
+        headers = message['payload'].get('headers', [])
+        for header in headers:
+            if header['name'].lower() == 'subject':
+                return header['value']
+        return None
+    
+
 class TagFixtureAutomation:
     def __init__(self):
         self.gmail_connection = GmailConnection()   
@@ -51,6 +84,9 @@ def main():
 
 
 if __name__ == "__main__":
+
+    GMAIL_LABEL = "Tag Fixtures"
+    FIXTURES_SENDER = "noreply@spawtz.com"
 
     print("=" * 50)
     print("Tag Fixture Automation")
@@ -62,5 +98,19 @@ if __name__ == "__main__":
     else:
         print("Authentication failed.")
         sys.exit(1)
+    
+    print("\n2. Fetching latest fixture email...")
+    email = connection.get_tag_email(
+        label_name=GMAIL_LABEL,
+        sender_email=FIXTURES_SENDER
+    )
 
+    print("\n3. Extracting email subject...")
+    subject = connection.extract_subject(email)
+    if not subject:
+        print("✗ Could not extract email subject")
+    print(f"✓ Subject: {subject}")
+
+    
+    
     main()
