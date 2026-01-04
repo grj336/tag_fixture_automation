@@ -1,5 +1,6 @@
 import os
 import sys
+import re
 import time
 import logging
 from google.auth.transport.requests import Request
@@ -74,6 +75,45 @@ class GmailConnection:
                 return header['value']
         return None
     
+class FixtureParser:
+    """Parses fixture information from email text"""
+    
+    @staticmethod
+    def parse(email_text, team_name=None):
+        """Extract fixture details from email subject or body"""
+        if team_name is None:
+            print("No team name provided.")
+            return None
+
+        # Initialize fixture_info dictionary
+        fixture_info = {
+            "home_team": None,
+            "away_team": None,
+            "time": None,
+            "date": None,
+            "location": None
+        }
+        
+        if not email_text:
+            return fixture_info
+        
+        # Pattern: "Team A vs Team B, at HH:MM on Day Date at Location"
+        # Escape team_name for regex and match it as the home team
+        escaped_team = re.escape(team_name)
+        pattern = rf"{escaped_team}\s+vs\s+(.*?),\s*([0-9]{{1,2}}:[0-9]{{2}}),\s*([A-Za-z]+ \d{{1,2}} [A-Za-z]+),\s*(.*)"
+
+        match = re.search(pattern, email_text, re.IGNORECASE)
+        
+        if match:
+            fixture_info["home_team"] = team_name
+            fixture_info["away_team"] = match.group(1).strip()
+            fixture_info["time"] = match.group(2).strip()
+            fixture_info["date"] = match.group(3).strip()
+            fixture_info["location"] = match.group(4).strip()
+            return fixture_info
+        
+        return None
+
 
 class TagFixtureAutomation:
     def __init__(self):
@@ -85,6 +125,7 @@ def main():
 
 if __name__ == "__main__":
 
+    TEAM_NAME = "Tonnes Of Brixs"
     GMAIL_LABEL = "Tag Fixtures"
     FIXTURES_SENDER = "noreply@spawtz.com"
 
@@ -111,6 +152,16 @@ if __name__ == "__main__":
         print("✗ Could not extract email subject")
     print(f"✓ Subject: {subject}")
 
-    
+    print("\n4. Parsing fixture details...")
+    fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
+    if not any(fixture_info.values()):
+        print("✗ Could not extract fixture details")
+        
+    print("✓ Details extracted successfully:")
+    print(f"   Home: {fixture_info['home_team']}")
+    print(f"   Away: {fixture_info['away_team']}")
+    print(f"   Date: {fixture_info['date']}")
+    print(f"   Time: {fixture_info['time']}")
+    print(f"   Location: {fixture_info['location']}")
     
     main()
