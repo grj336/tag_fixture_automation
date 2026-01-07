@@ -7,6 +7,11 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
 # # from googleapiclient.errors import HttpError
 
 # Gmail API scopes - read-only access
@@ -114,6 +119,54 @@ class FixtureParser:
         
         return None
 
+class WhatsAppClient:
+    def __init__(self):
+        pass
+    
+    def send_message(self, fixture_info, group_name):
+
+        driver=None
+        try:
+            print("Opening WhatsApp...")
+            driver = webdriver.Chrome()
+            driver.get("https://web.whatsapp.com/")
+            
+            wait = WebDriverWait(driver, 60)
+            search_box = wait.until(
+                EC.presence_of_element_located((By.XPATH, '//div[@contenteditable="true"][@data-tab="3"]'))
+            )
+
+            print("WhatsApp Web loaded successfully!")
+            time.sleep(7) # Needs to wait for contact names to load
+            
+            search_box.click()
+            search_box.send_keys(group_name, Keys.ENTER)
+            time.sleep(2)
+
+            group = wait.until(
+                EC.presence_of_element_located((By.XPATH, f'//span[@title="{group_name}"]'))
+            )
+            group.click()
+            time.sleep(2)
+
+            message_box = wait.until(
+                EC.presence_of_element_located((By.XPATH, '//div[@contenteditable="true"][@data-tab="10"]'))
+            )
+
+            message_box.send_keys("Hello!")
+            time.sleep(1)
+
+            message_box.send_keys(Keys.ENTER)
+        print("Message sent successfully!")
+            time.sleep(3)
+            
+
+        except Exception as e:
+            print(f"Error sending WhatsApp message: {e}")
+            return False
+        finally:
+            if driver:
+                driver.quit()
 
 class TagFixtureAutomation:
     def __init__(self):
@@ -133,35 +186,47 @@ if __name__ == "__main__":
     print("Tag Fixture Automation")
     print("=" * 50)
 
-    connection = GmailConnection()
-    if connection.authenticate():
-        print("Authentication successful.")
-    else:
-        print("Authentication failed.")
-        sys.exit(1)
-    
-    print("\n2. Fetching latest fixture email...")
-    email = connection.get_tag_email(
-        label_name=GMAIL_LABEL,
-        sender_email=FIXTURES_SENDER
+    whatsapp = WhatsAppClient()
+    whatsapp.send_message(
+        fixture_info={
+            "home_team": "Tonnes Of Brixs",
+            "away_team": "Tonnes Of Brixs",
+            "time": "12:00",
+            "date": "2026-01-05",
+            "location": "Tonnes Of Brixs"
+        },
+        group_name=TEAM_NAME
     )
 
-    print("\n3. Extracting email subject...")
-    subject = connection.extract_subject(email)
-    if not subject:
-        print("✗ Could not extract email subject")
-    print(f"✓ Subject: {subject}")
+    # connection = GmailConnection()
+    # if connection.authenticate():
+    #     print("Authentication successful.")
+    # else:
+    #     print("Authentication failed.")
+    #     sys.exit(1)
+    
+    # print("\n2. Fetching latest fixture email...")
+    # email = connection.get_tag_email(
+    #     label_name=GMAIL_LABEL,
+    #     sender_email=FIXTURES_SENDER
+    # )
 
-    print("\n4. Parsing fixture details...")
-    fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
-    if not any(fixture_info.values()):
-        print("✗ Could not extract fixture details")
+    # print("\n3. Extracting email subject...")
+    # subject = connection.extract_subject(email)
+    # if not subject:
+    #     print("✗ Could not extract email subject")
+    # print(f"✓ Subject: {subject}")
+
+    # print("\n4. Parsing fixture details...")
+    # fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
+    # if not any(fixture_info.values()):
+    #     print("✗ Could not extract fixture details")
         
-    print("✓ Details extracted successfully:")
-    print(f"   Home: {fixture_info['home_team']}")
-    print(f"   Away: {fixture_info['away_team']}")
-    print(f"   Date: {fixture_info['date']}")
-    print(f"   Time: {fixture_info['time']}")
-    print(f"   Location: {fixture_info['location']}")
+    # print("✓ Details extracted successfully:")
+    # print(f"   Home: {fixture_info['home_team']}")
+    # print(f"   Away: {fixture_info['away_team']}")
+    # print(f"   Date: {fixture_info['date']}")
+    # print(f"   Time: {fixture_info['time']}")
+    # print(f"   Location: {fixture_info['location']}")
     
     main()
