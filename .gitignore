@@ -12,3 +12,6 @@ wheels/
 token.json
 env
 credentials.json
+
+# Chrome profile
+tag_chrome_profile
