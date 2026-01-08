@@ -210,9 +210,9 @@ def main():
 
 if __name__ == "__main__":
 
-    TEAM_NAME = "REDACTED"
-    GMAIL_LABEL = "Tag Fixtures"
-    FIXTURES_SENDER = "noreply@spawtz.com"
+    TEAM_NAME = os.getenv("TEAM_NAME")
+    GMAIL_LABEL = os.getenv("GMAIL_LABEL")
+    FIXTURES_SENDER = os.getenv("FIXTURES_SENDER")
 
     print("=" * 50)
     print("Tag Fixture Automation")
