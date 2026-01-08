@@ -12,7 +12,13 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-# # from googleapiclient.errors import HttpError
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
+
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Gmail API scopes - read-only access
 SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
@@ -120,15 +126,23 @@ class FixtureParser:
         return None
 
 class WhatsAppClient:
-    def __init__(self):
-        pass
+    def __init__(self, profile_dir=None):
+        # Default to environment variable, then to relative path if not set
+        self.profile_dir = profile_dir or os.getenv("CHROME_PROFILE_PATH") or os.path.abspath("./tag_chrome_profile")
     
     def send_message(self, fixture_info, group_name):
 
         driver=None
         try:
-            print("Opening WhatsApp...")
-            driver = webdriver.Chrome()
+            print(f"Opening WhatsApp using profile: {self.profile_dir}...")
+            options = webdriver.ChromeOptions()
+            options.add_argument(f"--user-data-dir={self.profile_dir}")
+            options.add_argument("--profile-directory=Default")
+
+            driver = webdriver.Chrome(
+                service=Service(ChromeDriverManager().install()),
+                options=options,
+            )
             driver.get("https://web.whatsapp.com/")
             
             wait = WebDriverWait(driver, 60)
@@ -157,7 +171,7 @@ class WhatsAppClient:
             time.sleep(1)
 
             message_box.send_keys(Keys.ENTER)
-        print("Message sent successfully!")
+            print("Message sent successfully!")
             time.sleep(3)
             
 
@@ -170,7 +184,25 @@ class WhatsAppClient:
 
 class TagFixtureAutomation:
     def __init__(self):
-        self.gmail_connection = GmailConnection()   
+        self.gmail_connection = GmailConnection()
+        if self.gmail_connection.authenticate():
+            print("Authentication successful.")
+        else:
+            print("Authentication failed.")
+            sys.exit(1)
+        self.whatsapp = WhatsAppClient()
+    
+    def fetch_fixture(self):
+        email = self.gmail_connection.get_tag_email(
+            label_name=GMAIL_LABEL,
+            sender_email=FIXTURES_SENDER
+        )
+        subject = self.gmail_connection.extract_subject(email)
+        fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
+        return fixture_info
+    
+    def send_whatsapp_message(self, fixture_info):
+        self.whatsapp.send_message(fixture_info, TEAM_NAME)
 
 def main():
     print("Hello from tag-fixture-automation!")
@@ -178,7 +210,7 @@ def main():
 
 if __name__ == "__main__":
 
-    TEAM_NAME = "Tonnes Of Brixs"
+    TEAM_NAME = "REDACTED"
     GMAIL_LABEL = "Tag Fixtures"
     FIXTURES_SENDER = "noreply@spawtz.com"
 
@@ -186,8 +218,9 @@ if __name__ == "__main__":
     print("Tag Fixture Automation")
     print("=" * 50)
 
-    whatsapp = WhatsAppClient()
-    whatsapp.send_message(
+    runner = TagFixtureAutomation()
+
+    runner.whatsapp.send_message(
         fixture_info={
             "home_team": "Tonnes Of Brixs",
             "away_team": "Tonnes Of Brixs",
