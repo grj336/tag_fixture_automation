@@ -10,7 +10,7 @@ wheels/
 .venv
 
 token.json
-env
+.env
 credentials.json
 
 # Chrome profile
