@@ -108,19 +108,18 @@ class FixtureParser:
         if not email_text:
             return fixture_info
         
-        # Pattern: "Team A vs Team B, at HH:MM on Day Date at Location"
-        # Escape team_name for regex and match it as the home team
-        escaped_team = re.escape(team_name)
-        pattern = rf"{escaped_team}\s+vs\s+(.*?),\s*([0-9]{{1,2}}:[0-9]{{2}}),\s*([A-Za-z]+ \d{{1,2}} [A-Za-z]+),\s*(.*)"
+        # Capture home_team, away_team, time, date, and location
+        # Handles optional spaces before commas (e.g., "Team A vs Team B ,")
+        pattern = r"(.*?)\s+vs\s+(.*?)\s*,\s*(\d{1,2}:\d{2})\s*,\s*([A-Za-z]+\s+\d{1,2}\s+[A-Za-z]+)\s*,\s*(.*)"
 
         match = re.search(pattern, email_text, re.IGNORECASE)
         
         if match:
-            fixture_info["home_team"] = team_name
-            fixture_info["away_team"] = match.group(1).strip()
-            fixture_info["time"] = match.group(2).strip()
-            fixture_info["date"] = match.group(3).strip()
-            fixture_info["location"] = match.group(4).strip()
+            fixture_info["home_team"] = match.group(1).strip()
+            fixture_info["away_team"] = match.group(2).strip()
+            fixture_info["time"] = match.group(3).strip()
+            fixture_info["date"] = match.group(4).strip()
+            fixture_info["location"] = match.group(5).strip()
             return fixture_info
         
         return None
@@ -219,17 +218,20 @@ if __name__ == "__main__":
     print("=" * 50)
 
     runner = TagFixtureAutomation()
+    fixture_info = runner.fetch_fixture()
+    print(fixture_info)
+    # runner.send_whatsapp_message(fixture_info)
 
-    runner.whatsapp.send_message(
-        fixture_info={
-            "home_team": "Tonnes Of Brixs",
-            "away_team": "Tonnes Of Brixs",
-            "time": "12:00",
-            "date": "2026-01-05",
-            "location": "Tonnes Of Brixs"
-        },
-        group_name=TEAM_NAME
-    )
+    # runner.whatsapp.send_message(
+    #     fixture_info={
+    #         "home_team": "Tonnes Of Brixs",
+    #         "away_team": "Tonnes Of Brixs",
+    #         "time": "12:00",
+    #         "date": "2026-01-05",
+    #         "location": "Tonnes Of Brixs"
+    #     },
+    #     group_name=TEAM_NAME
+    # )
 
     # connection = GmailConnection()
     # if connection.authenticate():
