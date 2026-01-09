@@ -300,7 +300,7 @@ class TagFixtureAutomation:
         if self.gmail_connection.authenticate():
             print("Authentication successful.")
         else:
-            print("Authentication failed.")
+            print("Authentication failed. Please check your credentials.json and internet connection.")
             sys.exit(1)
         self.whatsapp = WhatsAppClient()
     
@@ -327,11 +327,28 @@ if __name__ == "__main__":
     GMAIL_LABEL = os.getenv("GMAIL_LABEL")
     FIXTURES_SENDER = os.getenv("FIXTURES_SENDER")
 
+    required_vars = {
+        "TEAM_NAME": TEAM_NAME,
+        "TEAM_CHAT_NAME": TEAM_CHAT_NAME,
+        "GMAIL_LABEL": GMAIL_LABEL,
+        "FIXTURES_SENDER": FIXTURES_SENDER
+    }
+
+    missing_vars = [var for var, value in required_vars.items() if not value]
+    
+    if missing_vars:
+        print(f"Error: Missing environment variables: {', '.join(missing_vars)}")
+        print("Please check your .env file. See example.env for reference.")
+        sys.exit(1)
+
     print("=" * 50)
     print("Tag Fixture Automation")
     print("=" * 50)
 
-    runner = TagFixtureAutomation()
-    fixture_info, message = runner.fetch_fixture()
-    runner.send_whatsapp_message(message)
-    print(message)
+    try:
+        runner = TagFixtureAutomation()
+        fixture_info, message = runner.fetch_fixture()
+        runner.send_whatsapp_message(message)
+    except Exception as e:
+        print(f"An unexpected error occurred: {e}")
+        sys.exit(1)
