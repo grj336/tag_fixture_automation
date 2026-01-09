@@ -13,6 +13,7 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.common.action_chains import ActionChains
 from webdriver_manager.chrome import ChromeDriverManager
 
 from dotenv import load_dotenv
@@ -152,7 +153,7 @@ class WhatsAppClient:
         # Default to environment variable, then to relative path if not set
         self.profile_dir = profile_dir or os.getenv("CHROME_PROFILE_PATH") or os.path.abspath("./tag_chrome_profile")
     
-    def send_message(self, fixture_info, group_name):
+    def send_message(self, message, group_name):
 
         driver=None
         try:
@@ -176,7 +177,7 @@ class WhatsAppClient:
             time.sleep(7) # Needs to wait for contact names to load
             
             search_box.click()
-            search_box.send_keys(group_name, Keys.ENTER)
+            search_box.send_keys(group_name, Keys.ENTER)            
             time.sleep(2)
 
             group = wait.until(
@@ -189,7 +190,16 @@ class WhatsAppClient:
                 EC.presence_of_element_located((By.XPATH, '//div[@contenteditable="true"][@data-tab="10"]'))
             )
 
-            message_box.send_keys("Hello!")
+            # message_box.send_keys(message)
+            # New robust code:
+            lines = message.split('\n')
+            for i, line in enumerate(lines):
+                driver.execute_script("arguments[0].focus(); document.execCommand('insertText', false, arguments[1]);", message_box, line)
+                if i < len(lines) - 1:
+                    # Simulate Shift+Enter for a newline within the message box
+                    actions = ActionChains(driver)
+                    actions.key_down(Keys.SHIFT).send_keys(Keys.ENTER).key_up(Keys.SHIFT).perform()
+            
             time.sleep(1)
 
             message_box.send_keys(Keys.ENTER)
@@ -227,8 +237,8 @@ class TagFixtureAutomation:
 
         return fixture_info, None
     
-    def send_whatsapp_message(self, fixture_info):
-        self.whatsapp.send_message(fixture_info, TEAM_NAME)
+    def send_whatsapp_message(self, message):
+        self.whatsapp.send_message(message, TEAM_CHAT_NAME)
 
 def main():
     print("Hello from tag-fixture-automation!")
@@ -237,6 +247,7 @@ def main():
 if __name__ == "__main__":
 
     TEAM_NAME = os.getenv("TEAM_NAME")
+    TEAM_CHAT_NAME = os.getenv("TEAM_CHAT_NAME")
     GMAIL_LABEL = os.getenv("GMAIL_LABEL")
     FIXTURES_SENDER = os.getenv("FIXTURES_SENDER")
 
@@ -246,6 +257,7 @@ if __name__ == "__main__":
 
     runner = TagFixtureAutomation()
     fixture_info, message = runner.fetch_fixture()
+    runner.send_whatsapp_message(message)
     print(message)
 
-    main()
+    # main()
