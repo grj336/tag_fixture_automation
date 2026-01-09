@@ -124,6 +124,29 @@ class FixtureParser:
         
         return None
 
+    @staticmethod
+    def format_message(fixture_info):
+
+            """Create WhatsApp message from fixture info"""
+            message = "🏉 *FIXTURE ALERT* 🏉\n\n"
+            
+            if fixture_info["home_team"] and fixture_info["away_team"]:
+                message += f"*{fixture_info['home_team']}* vs *{fixture_info['away_team']}*\n\n"
+            
+            if fixture_info["date"]:
+                message += f"📅 *Date:* {fixture_info['date']}\n"
+            if fixture_info["time"]:
+                message += f"⏰ *Time:* {fixture_info['time']}\n"
+            if fixture_info["location"]:
+                message += f"📍 *Location:* {fixture_info['location']}\n"
+            
+            message += "\n*Please confirm your availability:*\n"
+            message += "✅ Yes - I'll be there\n"
+            message += "❌ No - Can't make it\n"
+            message += "❓ Maybe - Not sure yet"
+        
+            return message
+
 class WhatsAppClient:
     def __init__(self, profile_dir=None):
         # Default to environment variable, then to relative path if not set
@@ -198,7 +221,11 @@ class TagFixtureAutomation:
         )
         subject = self.gmail_connection.extract_subject(email)
         fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
-        return fixture_info
+        if fixture_info:
+            message = FixtureParser.format_message(fixture_info)
+            return fixture_info, message
+
+        return fixture_info, None
     
     def send_whatsapp_message(self, fixture_info):
         self.whatsapp.send_message(fixture_info, TEAM_NAME)
@@ -218,50 +245,7 @@ if __name__ == "__main__":
     print("=" * 50)
 
     runner = TagFixtureAutomation()
-    fixture_info = runner.fetch_fixture()
-    print(fixture_info)
-    # runner.send_whatsapp_message(fixture_info)
+    fixture_info, message = runner.fetch_fixture()
+    print(message)
 
-    # runner.whatsapp.send_message(
-    #     fixture_info={
-    #         "home_team": "Tonnes Of Brixs",
-    #         "away_team": "Tonnes Of Brixs",
-    #         "time": "12:00",
-    #         "date": "2026-01-05",
-    #         "location": "Tonnes Of Brixs"
-    #     },
-    #     group_name=TEAM_NAME
-    # )
-
-    # connection = GmailConnection()
-    # if connection.authenticate():
-    #     print("Authentication successful.")
-    # else:
-    #     print("Authentication failed.")
-    #     sys.exit(1)
-    
-    # print("\n2. Fetching latest fixture email...")
-    # email = connection.get_tag_email(
-    #     label_name=GMAIL_LABEL,
-    #     sender_email=FIXTURES_SENDER
-    # )
-
-    # print("\n3. Extracting email subject...")
-    # subject = connection.extract_subject(email)
-    # if not subject:
-    #     print("✗ Could not extract email subject")
-    # print(f"✓ Subject: {subject}")
-
-    # print("\n4. Parsing fixture details...")
-    # fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
-    # if not any(fixture_info.values()):
-    #     print("✗ Could not extract fixture details")
-        
-    # print("✓ Details extracted successfully:")
-    # print(f"   Home: {fixture_info['home_team']}")
-    # print(f"   Away: {fixture_info['away_team']}")
-    # print(f"   Date: {fixture_info['date']}")
-    # print(f"   Time: {fixture_info['time']}")
-    # print(f"   Location: {fixture_info['location']}")
-    
     main()
