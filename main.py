@@ -99,11 +99,13 @@ class FixtureParser:
 
         # Initialize fixture_info dictionary
         fixture_info = {
+            "match":False,
             "home_team": None,
             "away_team": None,
             "time": None,
             "date": None,
-            "location": None
+            "location": None,
+            "message": None
         }
         
         if not email_text:
@@ -116,37 +118,67 @@ class FixtureParser:
         match = re.search(pattern, email_text, re.IGNORECASE)
         
         if match:
+            fixture_info["match"] = True
             fixture_info["home_team"] = match.group(1).strip()
             fixture_info["away_team"] = match.group(2).strip()
             fixture_info["time"] = match.group(3).strip()
             fixture_info["date"] = match.group(4).strip()
             fixture_info["location"] = match.group(5).strip()
             return fixture_info
-        
-        return None
+        else: 
+            fixture_info["message"] = email_text
+            return fixture_info
 
     @staticmethod
     def format_message(fixture_info):
-
-            """Create WhatsApp message from fixture info"""
-            message = "🏉 *FIXTURE ALERT* 🏉\n\n"
-            
-            if fixture_info["home_team"] and fixture_info["away_team"]:
-                message += f"*{fixture_info['home_team']}* vs *{fixture_info['away_team']}*\n\n"
-            
-            if fixture_info["date"]:
-                message += f"📅 *Date:* {fixture_info['date']}\n"
-            if fixture_info["time"]:
-                message += f"⏰ *Time:* {fixture_info['time']}\n"
-            if fixture_info["location"]:
-                message += f"📍 *Location:* {fixture_info['location']}\n"
-            
-            message += "\n*Please confirm your availability:*\n"
-            message += "✅ Yes - I'll be there\n"
-            message += "❌ No - Can't make it\n"
-            message += "❓ Maybe - Not sure yet"
+        """Create WhatsApp message from fixture info"""
+        message_text = {
+            "type": "message",
+            "text": None
+        }
+        message = "🏉 *FIXTURE ALERT* 🏉\n\n"
         
-            return message
+        if fixture_info["message"]:
+            message += fixture_info["message"]
+        
+        message_text["text"] = message
+        return message_text
+
+    @staticmethod
+    def format_poll(fixture_info):
+        """Create poll question and options from fixture info"""
+        poll_text = {
+            "type": "poll",
+            "question": None,
+            "options": []
+        }
+
+        question = "🏉 FIXTURE ALERT 🏉\n\n"
+        if fixture_info["home_team"] and fixture_info["away_team"]:
+            question += f"{fixture_info['home_team']} vs {fixture_info['away_team']}\n"
+        
+        details = []
+        if fixture_info["date"]:
+            details.append(f"📅 {fixture_info['date']}")
+        if fixture_info["time"]:
+            details.append(f"⏰ {fixture_info['time']}")
+        if fixture_info["location"]:
+            details.append(f"📍 {fixture_info['location']}")
+        
+        if details:
+            question += " | ".join(details)
+            
+        poll_text["question"] = question
+            
+        options = [
+            "✅ Yes - I'll be there",
+            "❌ No - Can't make it",
+            "❓ Maybe - Not sure yet"
+        ]
+
+        poll_text["options"] = options
+        
+        return poll_text
 
 class WhatsAppClient:
     def __init__(self, profile_dir=None):
@@ -231,11 +263,11 @@ class TagFixtureAutomation:
         )
         subject = self.gmail_connection.extract_subject(email)
         fixture_info = FixtureParser.parse(subject, team_name=TEAM_NAME)
-        if fixture_info:
+        if fixture_info["match"]:
+            message = FixtureParser.format_poll(fixture_info)
+        else:
             message = FixtureParser.format_message(fixture_info)
-            return fixture_info, message
-
-        return fixture_info, None
+        return fixture_info, message
     
     def send_whatsapp_message(self, message):
         self.whatsapp.send_message(message, TEAM_CHAT_NAME)
