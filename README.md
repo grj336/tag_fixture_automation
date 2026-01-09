@@ -58,13 +58,26 @@ Edit `.env` and fill in your details:
 - `FIXTURES_SENDER`: The email address that sends the fixtures.
 - `CHROME_PROFILE_PATH`: Path to a dedicated Chrome profile directory (e.g., `./tag_chrome_profile`).
 
-### 5. Authentication
+### 5. Gmail Authentication
 
-The first time you run the script, it will open a browser window for you to log in to your Google account and authorize the application. This will generate a `token.json` file for future runs.
+The first time you run the script, a browser window will open for you to log in to your Google account. This authorizes the application to read your emails and generates a `token.json` file for future runs.
+
+### 6. WhatsApp Authentication
+
+The script uses Selenium to automate WhatsApp Web. 
+
+1. On the first run, the Chrome window will display a QR code.
+2. Scan this code with your WhatsApp mobile app (**Settings > Linked Devices > Link a Device**).
+3. Because the script uses a persistent profile (saved in the directory specified by `CHROME_PROFILE_PATH`), you will remain logged in for subsequent runs.
+
+### 7. Usage
+
+To run the automation:
 
 ```bash
 uv run main.py
 ```
+
 
 ## Troubleshooting
 
