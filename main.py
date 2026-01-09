@@ -153,17 +153,17 @@ class FixtureParser:
             "options": []
         }
 
-        question = "🏉 FIXTURE ALERT 🏉\n\n"
+        question = "🏉 FIXTURE ALERT 🏉   "
         if fixture_info["home_team"] and fixture_info["away_team"]:
-            question += f"{fixture_info['home_team']} vs {fixture_info['away_team']}\n"
+            question += f"{fixture_info['home_team']} vs {fixture_info['away_team']}   "
         
         details = []
         if fixture_info["date"]:
-            details.append(f"📅 {fixture_info['date']}")
+            details.append(f"📅 {fixture_info['date']}   ")
         if fixture_info["time"]:
-            details.append(f"⏰ {fixture_info['time']}")
+            details.append(f"⏰ {fixture_info['time']}   ")
         if fixture_info["location"]:
-            details.append(f"📍 {fixture_info['location']}")
+            details.append(f"📍 {fixture_info['location']}   ")
         
         if details:
             question += " | ".join(details)
@@ -218,26 +218,10 @@ class WhatsAppClient:
             group.click()
             time.sleep(2)
 
-            message_box = wait.until(
-                EC.presence_of_element_located((By.XPATH, '//div[@contenteditable="true"][@data-tab="10"]'))
-            )
-
-            # message_box.send_keys(message)
-            # New robust code:
-            lines = message.split('\n')
-            for i, line in enumerate(lines):
-                driver.execute_script("arguments[0].focus(); document.execCommand('insertText', false, arguments[1]);", message_box, line)
-                if i < len(lines) - 1:
-                    # Simulate Shift+Enter for a newline within the message box
-                    actions = ActionChains(driver)
-                    actions.key_down(Keys.SHIFT).send_keys(Keys.ENTER).key_up(Keys.SHIFT).perform()
-            
-            time.sleep(1)
-
-            message_box.send_keys(Keys.ENTER)
-            print("Message sent successfully!")
-            time.sleep(3)
-            
+            if message["type"] == "message":
+                self.send_text(driver, wait, message["text"])
+            elif message["type"] == "poll":
+                self.send_poll(driver, wait, message["question"], message["options"])
 
         except Exception as e:
             print(f"Error sending WhatsApp message: {e}")
@@ -245,6 +229,70 @@ class WhatsAppClient:
         finally:
             if driver:
                 driver.quit()
+
+    def send_poll(self, driver, wait, question, options):
+        # Open attachment menu (Plus button)
+        attach_btn = wait.until(
+            EC.element_to_be_clickable((By.XPATH, '//button[@aria-label="Attach"]'))
+        )
+        attach_btn.click()
+        time.sleep(1)
+
+        # Click Poll option
+        poll_btn = wait.until(
+            EC.element_to_be_clickable((By.XPATH, '//div[@aria-label="Poll"]'))
+        )
+        poll_btn.click()
+        time.sleep(2)
+
+        # Find all contenteditable fields in the poll modal
+        poll_inputs = wait.until(
+            EC.presence_of_all_elements_located((By.XPATH, '//div[@contenteditable="true"]'))
+        )
+        
+        # Question is the first input
+        question_box = poll_inputs[0]
+        driver.execute_script("arguments[0].focus(); document.execCommand('insertText', false, arguments[1]);", question_box, question)
+        time.sleep(0.5)
+
+        # Options start from the second input
+        for i, option_text in enumerate(options):
+            current_inputs = driver.find_elements(By.XPATH, '//div[@contenteditable="true"]')
+            if i + 1 < len(current_inputs):
+                option_box = current_inputs[i+1]
+                driver.execute_script("arguments[0].focus(); document.execCommand('insertText', false, arguments[1]);", option_box, option_text)
+                time.sleep(0.5)
+
+        # Toggle "Allow multiple answers" switch
+        single_option_switch = wait.until(
+            EC.presence_of_element_located((By.XPATH, '//input[@id="polls-single-option-switch"]'))
+        )
+        driver.execute_script("arguments[0].click();", single_option_switch)
+        time.sleep(1)
+
+        # Click Send button in poll modal
+        send_btn = wait.until(
+            EC.element_to_be_clickable((By.XPATH, '//div[@aria-label="Send"]'))
+        )
+        send_btn.click()
+        print("Poll sent successfully!")
+        time.sleep(3)
+
+    def send_text(self, driver, wait, message):
+        message_box = wait.until(
+            EC.presence_of_element_located((By.XPATH, '//div[@contenteditable="true"][@data-tab="10"]'))
+        )
+        lines = message.split('\n')
+        for i, line in enumerate(lines):
+            driver.execute_script("arguments[0].focus(); document.execCommand('insertText', false, arguments[1]);", message_box, line)
+            if i < len(lines) - 1:
+                actions = ActionChains(driver)
+                actions.key_down(Keys.SHIFT).send_keys(Keys.ENTER).key_up(Keys.SHIFT).perform()
+        
+        time.sleep(1)
+        message_box.send_keys(Keys.ENTER)
+        print("Message sent successfully!")
+        time.sleep(3)
 
 class TagFixtureAutomation:
     def __init__(self):
@@ -272,10 +320,6 @@ class TagFixtureAutomation:
     def send_whatsapp_message(self, message):
         self.whatsapp.send_message(message, TEAM_CHAT_NAME)
 
-def main():
-    print("Hello from tag-fixture-automation!")
-
-
 if __name__ == "__main__":
 
     TEAM_NAME = os.getenv("TEAM_NAME")
@@ -291,5 +335,3 @@ if __name__ == "__main__":
     fixture_info, message = runner.fetch_fixture()
     runner.send_whatsapp_message(message)
     print(message)
-
-    # main()
